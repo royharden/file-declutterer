@@ -21,6 +21,7 @@ export class WindowsPlatformHelper implements PlatformHelper {
   private worker: ChildProcessWithoutNullStreams | null = null
   private readonly pending = new Map<number, Pending>()
   private sequence = 0
+  private sent = 0
   private alive = false
   private failed: Error | null = null
 
@@ -85,14 +86,18 @@ export class WindowsPlatformHelper implements PlatformHelper {
     const id = ++this.sequence
     return new Promise<T>((resolve, reject) => {
       this.ref()
+      // The first call pays for a cold PowerShell Add-Type of the worker. Later calls stay on the 30s RPC budget.
+      const budget = this.sent === 0 ? 120_000 : 30_000
+      this.sent += 1
       const timer = setTimeout(() => {
         this.pending.delete(id)
         this.failed = new Error('Native helper timed out; native mutation disabled for this command.')
         this.alive = false
         child.stdin.end()
+        child.kill()
         reject(this.failed)
         if (!this.pending.size) this.unref()
-      }, 30_000)
+      }, budget)
       this.pending.set(id, { resolve: (value) => resolve(value as T), reject, timer })
       child.stdin.write(`${JSON.stringify({ id, op, arg })}\n`, 'utf8', (error) => {
         if (error) {
@@ -135,6 +140,11 @@ export class WindowsPlatformHelper implements PlatformHelper {
     if (!this.worker) return
     if (this.pending.size) throw new Error('Cannot close helper while operations are pending')
     this.alive = false
-    this.worker.stdin.end()
+    const child = this.worker
+    child.stdin.end()
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => { child.kill(); resolve() }, 5_000)
+      child.once('exit', () => { clearTimeout(timer); resolve() })
+    })
   }
 }

@@ -16,6 +16,7 @@ import { NodeFs } from './node-fs.js'
 import { isWithin, realLocation } from './within.js'
 import { loadPlatformHelper, type PlatformHelper } from './platform/helper.js'
 import { qualifyRoot, type Qualification } from './qualify.js'
+import { heuristicBatchId, readOnlyPlanIdentity } from './content-identity.js'
 import { FileJournalStore, ensurePrivateStateDirectory, registerRoot, rootsHintingPath, rootStateDir, stateInsideRoot } from './state.js'
 
 // file-declutterer CLI. The only surface that may change real files. Read-only commands work
@@ -290,7 +291,8 @@ async function run(argv: string[]): Promise<number> {
       const mode = values.mode
       if (mode !== 'heuristic' && mode !== 'smart' && mode !== 'local') throw new Usage('--mode must be heuristic, smart or local.')
       const heuristic: ParsedProposals = { accepted: heuristicProposals(scan), rejected: [], fatal: null }
-      let rows = buildOrganizeRows(scan, heuristic, 'heuristic', newId('heur'), DEFAULT_ROOT_CONFIG)
+      // Heuristic batch id follows the scanned files, so a later launch of the same folder matches.
+      let rows = buildOrganizeRows(scan, heuristic, 'heuristic', heuristicBatchId(scan), DEFAULT_ROOT_CONFIG)
       if (mode !== 'heuristic') {
         const config = readLocalAiConfig()
         if (!config.ok) {
@@ -327,7 +329,8 @@ async function run(argv: string[]): Promise<number> {
       rows = rows.map((r) => (exclude.has(r.source) ? { ...r, included: false } : include.has(r.source) ? { ...r, included: !isBlocked(r) && !r.noop } : r))
       rows = await validated(o.fs, scan, rows)
       printRows(rows)
-      const plan = buildPlan({ planId: newId('plan'), kind: 'organize', scan, config: DEFAULT_ROOT_CONFIG, rows })
+      const identity = readOnlyPlanIdentity(scan, rows)
+      const plan = buildPlan({ planId: identity.planId, kind: 'organize', scan: { ...scan, scanId: identity.scanId }, config: DEFAULT_ROOT_CONFIG, rows })
       out(`accepted ${plan.rows.length} move(s); digest ${plan.digest}`)
       if (values.out) {
         await fsp.writeFile(await outsideRoot(o, values.out), JSON.stringify(plan, null, 2), { encoding: 'utf8', flag: 'wx' })

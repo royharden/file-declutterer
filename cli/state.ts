@@ -92,7 +92,7 @@ async function privateAcl(dir: string, created: boolean): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const child = spawn('pwsh.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ACL_SCRIPT, 'utf16le').toString('base64')], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], shell: false })
     let output = ''
-    const timer = setTimeout(() => { child.stdin.end(); child.kill(); reject(new Error('Private state ACL check timed out.')) }, 30_000)
+    const timer = setTimeout(() => { child.stdin.end(); child.kill(); reject(new Error('Private state ACL check timed out.')) }, 120_000)
     child.stdout.on('data', (chunk) => { output += String(chunk); if (output.length > 1024) child.stdin.end() })
     child.stderr.on('data', () => { /* no arbitrary script stderr in user logs */ })
     child.on('error', (error) => { clearTimeout(timer); reject(error) })
