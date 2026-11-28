@@ -13,7 +13,7 @@ The admitted implementation and independent tests are pinned at `8939be8`. Node 
 
 | Surface/check | Reviewed result |
 |---|---|
-| Product tests | 70 passed across 11 files |
+| Product tests | 70 passed across 11 files; rerun 2026-11-28 with content-derived read-only plan ids: 71 passed across 12 files |
 | Independent acceptance tests | 28 passed across 6 files |
 | Hosted sandbox | Independent live browser journey: 10 groups passed; 33 sandbox traps passed, 6 native cases not run |
 | Web and CLI | Both typechecks and builds passed; actual read-only CLI scan/propose/export/validate passed |
